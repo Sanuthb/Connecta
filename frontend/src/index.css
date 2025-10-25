@@ -1,0 +1,203 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
+@import "tailwindcss";
+
+:root {
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+  --secondary-color: #f3f4f6;
+  --secondary-hover: #e5e7eb;
+  --accent-color: #1e40af;
+  --success-color: #10b981;
+  --success-hover: #059669;
+  --danger-color: #ef4444;
+  --danger-hover: #dc2626;
+  --warning-color: #f59e0b;
+  --border-color: #e5e7eb;
+  --text-primary: #1f2937;
+  --text-secondary: #6b7280;
+}
+
+body {
+  font-family: "Inter", "Roboto", sans-serif;
+  font-optical-sizing: auto;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  min-height: 100vh;
+}
+
+/* Button Styles */
+.btn-primary {
+  @apply bg-[var(--primary-color)] hover:bg-[var(--primary-hover)] text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 inline-flex items-center justify-center;
+}
+
+.btn-secondary {
+  @apply bg-[var(--secondary-color)] hover:bg-[var(--secondary-hover)] text-[var(--text-primary)] font-medium py-2 px-4 rounded-lg transition-colors duration-200 inline-flex items-center justify-center;
+}
+
+.btn-success {
+  @apply bg-[var(--success-color)] hover:bg-[var(--success-hover)] text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 inline-flex items-center justify-center;
+}
+
+.btn-danger {
+  @apply bg-[var(--danger-color)] hover:bg-[var(--danger-hover)] text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 inline-flex items-center justify-center;
+}
+
+/* Card Styles */
+.card {
+  @apply bg-white rounded-lg shadow-sm border border-[var(--border-color)] overflow-hidden;
+}
+
+.card-header {
+  @apply px-6 py-4 border-b border-[var(--border-color)] bg-white;
+}
+
+.card-title {
+  @apply text-lg font-semibold text-[var(--text-primary)];
+}
+
+.card-body {
+  @apply p-6;
+}
+
+/* Form Styles */
+.form-input {
+  @apply w-full px-3 py-2 border border-[var(--border-color)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] focus:border-transparent;
+}
+
+.form-label {
+  @apply block text-sm font-medium text-[var(--text-primary)] mb-2;
+}
+
+.form-select {
+  @apply w-full px-3 py-2 border border-[var(--border-color)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] focus:border-transparent;
+}
+
+/* Animations */
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s ease-out;
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-glow {
+  animation: glow 2s ease-in-out infinite alternate;
+}
+
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient 3s ease infinite;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes glow {
+  from {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+  }
+  to {
+    box-shadow: 0 0 30px rgba(59, 130, 246, 0.8);
+  }
+}
+
+@keyframes gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Glass morphism effect */
+.glass {
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(45deg, #3b82f6, #8b5cf6);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(45deg, #2563eb, #7c3aed);
+}
+
+/* Utility Classes */
+.text-primary {
+  @apply text-[var(--primary-color)];
+}
+
+.text-secondary {
+  @apply text-[var(--text-secondary)];
+}
+
+.text-success {
+  @apply text-[var(--success-color)];
+}
+
+.text-danger {
+  @apply text-[var(--danger-color)];
+}
+
+.bg-primary {
+  @apply bg-[var(--primary-color)];
+}
+
+.bg-secondary {
+  @apply bg-[var(--secondary-color)];
+}
+
+.bg-success {
+  @apply bg-[var(--success-color)];
+}
+
+.bg-danger {
+  @apply bg-[var(--danger-color)];
+}
