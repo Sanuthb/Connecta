@@ -8,44 +8,46 @@ export const generatePublicAPI = async (req, res) => {
     const { projectId } = req.params;
     const { tables, permissions = ["GET", "POST", "PUT", "DELETE"] } = req.body;
     const userId = req.user.id;
-    
+
     // Get project and validate access
     const project = await getProjectById(projectId);
     if (!project) {
-      return res.status(404).json({ error: 'Project not found' });
+      return res.status(404).json({ error: "Project not found" });
     }
-    
+
     if (project.userId.toString() !== userId.toString()) {
-      return res.status(403).json({ error: 'Access denied' });
+      return res.status(403).json({ error: "Access denied" });
     }
-    
-    if (project.status !== 'connected') {
-      return res.status(400).json({ error: 'Project is not connected' });
+
+    if (project.status !== "connected") {
+      return res.status(400).json({ error: "Project is not connected" });
     }
-    
+
     // Generate API key
-    const apiKey = `pk_${Buffer.from(`${projectId}-${Date.now()}`).toString('base64')}`;
-    
+    const apiKey = `pk_${Buffer.from(`${projectId}-${Date.now()}`).toString(
+      "base64"
+    )}`;
+
     // Store API key mapping
     DBManager.setPublicAPI(apiKey, {
       connectionId: project.connectionId,
       projectId,
       userId,
-      tables: tables || '*', // '*' means all tables
+      tables: tables || "*", // If 'tables' is not provided, it defaults to '*' (all tables)
       permissions,
-      createdAt: new Date()
+      createdAt: new Date(),
     });
-    
+
     // Add to project's public APIs
-    project.publicAPIs.push({
+project.publicAPIs.push({
       apiKey,
       tables: tables || '*',
       permissions,
       createdAt: new Date()
     });
     updateProjectById(projectId, project);
-    
-    res.json({
+
+   res.json({
       apiKey,
       baseUrl: `/api/public/${apiKey}`,
       permissions,
@@ -57,32 +59,31 @@ export const generatePublicAPI = async (req, res) => {
   }
 };
 
-
 export const handlePublicAPI = async (req, res) => {
   try {
     const { apiKey, table, id } = req.params;
     const method = req.method;
-    
+
     // Verify API key
     const apiConfig = DBManager.getPublicAPI(apiKey);
     if (!apiConfig) {
       return res.status(401).json({ error: "Invalid API key" });
     }
-    
+
     // Check table permission
-    if (apiConfig.tables !== '*' && !apiConfig.tables.includes(table)) {
+    if (apiConfig.tables !== "*" && !apiConfig.tables.includes(table)) {
       return res.status(403).json({ error: "Table not allowed" });
     }
-    
+
     // Check method permission
     if (!apiConfig.permissions.includes(method)) {
       return res.status(403).json({ error: "Method not allowed" });
     }
-    
+
     const connector = await createConnector(
       DBManager.getConnection(apiConfig.connectionId)
     );
-    
+
     // Route to appropriate CRUD operation
     switch (method) {
       case "GET":
@@ -98,12 +99,12 @@ export const handlePublicAPI = async (req, res) => {
           const results = await connector.readAll(table);
           return res.json(results);
         }
-        
+
       case "POST":
         // POST /:apiKey/:table - Create new record
         const created = await connector.create(table, req.body);
         return res.status(201).json(created);
-        
+
       case "PUT":
       case "PATCH":
         if (!id) {
@@ -112,7 +113,7 @@ export const handlePublicAPI = async (req, res) => {
         // PUT/PATCH /:apiKey/:table/:id - Update record
         const updated = await connector.update(table, id, req.body);
         return res.json(updated);
-        
+
       case "DELETE":
         if (!id) {
           return res.status(400).json({ error: "ID required for delete" });
@@ -120,12 +121,12 @@ export const handlePublicAPI = async (req, res) => {
         // DELETE /:apiKey/:table/:id - Delete record
         const deleted = await connector.delete(table, id);
         return res.json(deleted);
-        
+
       default:
         return res.status(405).json({ error: "Method not supported" });
     }
   } catch (err) {
-    console.error('Public API error:', err);
+    console.error("Public API error:", err);
     res.status(500).json({ error: err.message });
   }
 };

@@ -39,7 +39,7 @@ api.interceptors.response.use(
 export const authAPI = {
   login: (email, password) => api.post('/auth/login', { email, password }),
   register: (email, password, name) => api.post('/auth/register', { email, password, name }),
-  getProfile: () => api.get('/auth/profile'),
+  getProfile: () => api.get('/auth/profile'), // <-- This is the function to use
 };
 
 // Projects API
@@ -86,7 +86,7 @@ export const tableManagementAPI = {
 // Public API
 export const publicAPI = {
   generateAPIKey: (projectId, config) => api.post(`/public/generate/${projectId}`, config),
-};
+}
 export const manualTablesAPI = {
   addTables: (projectId, tables) => api.post(`/manual-tables/${projectId}/tables`, { tables }),
   getTables: (projectId) => api.get(`/manual-tables/${projectId}/tables`),

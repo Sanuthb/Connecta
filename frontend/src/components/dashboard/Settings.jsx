@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Key, User, Shield, Bell, Database } from 'lucide-react';
-import { publicAPI } from '../../services/api';
+import { publicAPI, authAPI } from '../../services/api'; // MODIFIED: Import authAPI
 import toast from 'react-hot-toast';
 
 const Settings = () => {
@@ -15,17 +15,17 @@ const Settings = () => {
 
   const loadUserData = async () => {
     try {
-      const token = localStorage.getItem('token');
-      if (token) {
-        // TODO: Implement user profile API
-        setUser({
-          name: 'John Doe',
-          email: 'john@example.com',
-          createdAt: new Date().toISOString()
-        });
-      }
+      // REMOVED: Placeholder logic
+      // ADDED: Real API call to fetch profile
+      setLoading(true);
+      const response = await authAPI.getProfile();
+      setUser(response.data.user);
     } catch (error) {
       console.error('Failed to load user data:', error);
+      toast.error(error.response?.data?.error || 'Failed to load user profile');
+      setUser(null);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -46,7 +46,10 @@ const Settings = () => {
           <User className="text-blue-600" />
           User Profile
         </h2>
-        {user ? (
+        {/* ADDED: Loading state for UX */}
+        {loading ? (
+          <p className="text-gray-500">Loading user data...</p>
+        ) : user ? (
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
@@ -85,10 +88,9 @@ const Settings = () => {
             </div>
           </div>
         ) : (
-          <p className="text-gray-500">Loading user data...</p>
+          <p className="text-red-500">Could not load user data. Please log in again.</p>
         )}
       </div>
-
       {/* API Key Management */}
       <div className="bg-white p-6 rounded-xl shadow">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">

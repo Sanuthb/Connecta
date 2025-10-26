@@ -13,7 +13,8 @@ import {
   Database,
   BarChart3,
   Key,
-  ExternalLink
+  ExternalLink,
+  Copy // ADDED
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -28,6 +29,7 @@ const DatabaseInterface = () => {
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [recordForm, setRecordForm] = useState({});
+  const [showPublicAPI, setShowPublicAPI] = useState(false); // ADDED: State for Public API Modal
 
   useEffect(() => {
     if (projectId) {
@@ -149,6 +151,14 @@ const DatabaseInterface = () => {
           <h1 className="text-2xl font-bold text-gray-800">Database Interface</h1>
         </div>
         <div className="flex items-center space-x-3">
+          {/* ADDED: Public API Button */}
+          <button
+            onClick={() => setShowPublicAPI(true)}
+            className="btn-secondary flex items-center space-x-2"
+          >
+            <Key className="w-4 h-4" />
+            <span>Public API</span>
+          </button>
           <button
             onClick={goToTableManager}
             className="btn-secondary flex items-center space-x-2"
@@ -377,6 +387,164 @@ const DatabaseInterface = () => {
           </div>
         </div>
       )}
+
+      {/* ADDED: Public API Modal */}
+      {showPublicAPI && (
+        <PublicAPIModal 
+          projectId={projectId}
+          onClose={() => setShowPublicAPI(false)}
+        />
+      )}
+    </div>
+  );
+};
+
+// ADDED: Public API Modal Component (Extracted from DatabaseWindow.jsx)
+const PublicAPIModal = ({ projectId, onClose }) => {
+  const [apiKey, setApiKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [config, setConfig] = useState({
+    tables: '*', // Default to all tables
+    permissions: ['GET', 'POST', 'PUT', 'DELETE']
+  });
+
+  const generateAPIKey = async () => {
+    setLoading(true);
+    try {
+      const response = await publicAPI.generateAPIKey(projectId, config);
+      setApiKey(response.data.apiKey);
+      // NOTE: Using a static port 9000 for the backend API URL
+      const apiBase = window.location.origin.includes('5173') ? 
+        window.location.origin.replace('5173', '9000') : 
+        'http://localhost:9000';
+
+      setBaseUrl(`${apiBase}/api/public/${response.data.apiKey}`);
+      toast.success('API key generated successfully');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to generate API key');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 backdrop-blur-sm">
+      <div className="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-gray-800">Generate Public API</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Tables Access
+            </label>
+            <input
+              type="text"
+              value={config.tables}
+              onChange={(e) => setConfig(prev => ({ ...prev, tables: e.target.value }))}
+              placeholder="* for all tables, or comma-separated list"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Permissions
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {['GET', 'POST', 'PUT', 'DELETE'].map(permission => (
+                <label key={permission} className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={config.permissions.includes(permission)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setConfig(prev => ({
+                          ...prev,
+                          permissions: [...prev.permissions, permission]
+                        }));
+                      } else {
+                        setConfig(prev => ({
+                          ...prev,
+                          permissions: prev.permissions.filter(p => p !== permission)
+                        }));
+                      }
+                    }}
+                    className="mr-2"
+                  />
+                  {permission}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={generateAPIKey}
+            disabled={loading}
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center"
+          >
+            {loading ? (
+              <div className="flex items-center">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Generating...
+              </div>
+            ) : (
+              <>
+                <Key className="w-4 h-4 mr-2" />
+                Generate API Key
+              </>
+            )}
+          </button>
+
+          {apiKey && (
+            <div className="space-y-4 p-4 bg-gray-50 rounded-lg">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  API Key
+                </label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    value={apiKey}
+                    readOnly
+                    className="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-lg font-mono text-sm"
+                  />
+                  <button
+                    onClick={() => navigator.clipboard.writeText(apiKey)}
+                    className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Base URL
+                </label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    value={baseUrl}
+                    readOnly
+                    className="flex-1 px-3 py-2 bg-white border border-gray-300 rounded-lg font-mono text-sm"
+                  />
+                  <button
+                    onClick={() => navigator.clipboard.writeText(baseUrl)}
+                    className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

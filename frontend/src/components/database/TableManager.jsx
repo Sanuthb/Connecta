@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { tableManagementAPI, databaseAPI, projectsAPI } from '../../services/api';
+import { tableManagementAPI, databaseAPI } from '../../services/api';
 import { 
   Plus, 
   Trash2, 
@@ -13,6 +13,8 @@ import {
   RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import SQLHelper from './SQLHelper'; // ADDED: Import SQLHelper
+import ManualTableInput from './ManualTableInput';
 
 const TableManager = () => {
   const { projectId } = useParams();
@@ -25,6 +27,11 @@ const TableManager = () => {
   const [showCreateTable, setShowCreateTable] = useState(false);
   const [showAddColumn, setShowAddColumn] = useState(false);
   const [showAddForeignKey, setShowAddForeignKey] = useState(false);
+  const [showManualInput, setShowManualInput] = useState(false);
+  
+  // ADDED: State to manage the SQL Helper modal and its content
+  const [showSqlHelper, setShowSqlHelper] = useState(false);
+  const [sqlError, setSqlError] = useState(null);
 
   // Form states
   const [newTable, setNewTable] = useState({
@@ -56,6 +63,25 @@ const TableManager = () => {
       loadTables();
     }
   }, [projectId]);
+  
+
+  const handleManualTablesAdded = () => {
+      loadTables(); // Refresh the main table list
+  };
+  // Helper function for consistent error handling
+  const handleDDLError = (error, defaultMessage) => {
+    const errorMessage = error.response?.data?.error || defaultMessage;
+    
+    if (errorMessage.includes('not supported via Supabase REST API')) {
+        setSqlError(errorMessage);
+        setShowCreateTable(false); // Close other modals that might be open
+        setShowAddColumn(false);
+        setShowAddForeignKey(false);
+        setShowSqlHelper(true); // Open the SQL Helper modal
+    } else {
+        toast.error(errorMessage);
+    }
+  }
 
   const loadTables = async () => {
     setLoading(true);
@@ -107,7 +133,7 @@ const TableManager = () => {
       });
       await loadTables();
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to create table');
+      handleDDLError(error, 'Failed to create table'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -131,7 +157,7 @@ const TableManager = () => {
       
       await loadTables();
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to drop table');
+      handleDDLError(error, 'Failed to drop table'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -148,7 +174,7 @@ const TableManager = () => {
       setNewColumn({ name: '', type: 'VARCHAR(255)', notNull: false, defaultValue: '' });
       await loadTableDetails(selectedTable);
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to add column');
+      handleDDLError(error, 'Failed to add column'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -165,7 +191,7 @@ const TableManager = () => {
       toast.success('Column dropped successfully');
       await loadTableDetails(selectedTable);
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to drop column');
+      handleDDLError(error, 'Failed to drop column'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -189,7 +215,7 @@ const TableManager = () => {
       setNewForeignKey({ column: '', referenceTable: '', referenceColumn: '', constraintName: '' });
       await loadTableDetails(selectedTable);
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to add foreign key');
+      handleDDLError(error, 'Failed to add foreign key'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -206,7 +232,7 @@ const TableManager = () => {
       toast.success('Foreign key dropped successfully');
       await loadTableDetails(selectedTable);
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Failed to drop foreign key');
+      handleDDLError(error, 'Failed to drop foreign key'); // MODIFIED: Use new error handler
     } finally {
       setLoading(false);
     }
@@ -265,13 +291,21 @@ const TableManager = () => {
             <span>Create Table</span>
           </button>
           <button
+              onClick={() => setShowManualInput(true)}
+              className="btn-primary flex items-center space-x-2 bg-yellow-600 text-white hover:bg-yellow-700"
+          >
+              <Plus className="w-4 h-4" />
+              <span>Add Manual Table</span>
+          </button>
+          <button
             onClick={loadTables}
             className="btn-secondary flex items-center space-x-2"
             disabled={loading}
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
+          
         </div>
       </div>
 
@@ -291,8 +325,8 @@ const TableManager = () => {
                   key={table}
                   className={`p-3 rounded-lg cursor-pointer transition-all duration-200 ${
                     selectedTable === table
-                      ? 'bg-blue-100 border border-blue-300 text-blue-800'
-                      : 'bg-gray-50 hover:bg-gray-100'
+                      ? "bg-blue-100 border border-blue-300 text-blue-800"
+                      : "bg-gray-50 hover:bg-gray-100"
                   }`}
                   onClick={() => loadTableDetails(table)}
                 >
@@ -313,7 +347,7 @@ const TableManager = () => {
               ))}
               {tables.length === 0 && (
                 <p className="text-gray-500 text-sm">
-                  {loading ? 'Loading tables...' : 'No tables found.'}
+                  {loading ? "Loading tables..." : "No tables found."}
                 </p>
               )}
             </div>
@@ -371,14 +405,16 @@ const TableManager = () => {
                               {column.data_type}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                              {column.is_nullable === 'YES' ? 'Yes' : 'No'}
+                              {column.is_nullable === "YES" ? "Yes" : "No"}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                              {column.column_default || '-'}
+                              {column.column_default || "-"}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                               <button
-                                onClick={() => handleDropColumn(column.column_name)}
+                                onClick={() =>
+                                  handleDropColumn(column.column_name)
+                                }
                                 className="text-red-600 hover:text-red-900"
                                 title="Drop column"
                               >
@@ -393,8 +429,12 @@ const TableManager = () => {
                 ) : (
                   <div className="text-center py-8">
                     <Table className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900">No schema data</h3>
-                    <p className="mt-1 text-sm text-gray-500">Schema information not available.</p>
+                    <h3 className="mt-2 text-sm font-medium text-gray-900">
+                      No schema data
+                    </h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Schema information not available.
+                    </p>
                   </div>
                 )}
               </div>
@@ -448,7 +488,9 @@ const TableManager = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                               <button
-                                onClick={() => handleDropForeignKey(fk.constraintName)}
+                                onClick={() =>
+                                  handleDropForeignKey(fk.constraintName)
+                                }
                                 className="text-red-600 hover:text-red-900"
                                 title="Drop foreign key"
                               >
@@ -463,8 +505,12 @@ const TableManager = () => {
                 ) : (
                   <div className="text-center py-8">
                     <Key className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900">No foreign keys</h3>
-                    <p className="mt-1 text-sm text-gray-500">Add foreign key constraints to establish relationships.</p>
+                    <h3 className="mt-2 text-sm font-medium text-gray-900">
+                      No foreign keys
+                    </h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Add foreign key constraints to establish relationships.
+                    </p>
                   </div>
                 )}
               </div>
@@ -472,14 +518,26 @@ const TableManager = () => {
           ) : (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
               <Database className="mx-auto h-16 w-16 text-gray-400 mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Select a Table</h3>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">
+                Select a Table
+              </h3>
               <p className="text-gray-600">
-                Choose a table from the sidebar to view and manage its schema and foreign keys.
+                Choose a table from the sidebar to view and manage its schema
+                and foreign keys.
               </p>
             </div>
           )}
         </div>
       </div>
+
+      {showManualInput && (
+          <ManualTableInput
+              projectId={projectId}
+              existingTables={tables} // Pass existing tables to prevent duplicates
+              onTablesAdded={handleManualTablesAdded}
+              onClose={() => setShowManualInput(false)}
+          />
+      )}
 
       {/* Create Table Modal */}
       {showCreateTable && (
@@ -520,28 +578,46 @@ const TableManager = () => {
           loading={loading}
         />
       )}
+
+      {/* ADDED: SQL Helper Modal Render Logic */}
+      {showSqlHelper && sqlError && (
+        <SQLHelper
+          error={sqlError}
+          onClose={() => {
+            setShowSqlHelper(false);
+            setSqlError(null);
+            // After closing, we refresh the table view to see if the user manually created it.
+            loadTables();
+          }}
+        />
+      )}
     </div>
   );
 };
 
 // Create Table Modal Component
-const CreateTableModal = ({ 
-  newTable, 
-  setNewTable, 
-  columnTypes, 
-  addTableColumn, 
-  removeTableColumn, 
-  updateTableColumn, 
-  handleCreateTable, 
-  onClose, 
-  loading 
+const CreateTableModal = ({
+  newTable,
+  setNewTable,
+  columnTypes,
+  addTableColumn,
+  removeTableColumn,
+  updateTableColumn,
+  handleCreateTable,
+  onClose,
+  loading,
 }) => {
   return (
     <div className="fixed inset-0 bg-black/60  flex items-center justify-center z-50">
       <div className="bg-white rounded-xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-gray-800">Create New Table</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <h3 className="text-lg font-semibold text-gray-800">
+            Create New Table
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -554,7 +630,9 @@ const CreateTableModal = ({
             <input
               type="text"
               value={newTable.name}
-              onChange={(e) => setNewTable(prev => ({ ...prev, name: e.target.value }))}
+              onChange={(e) =>
+                setNewTable((prev) => ({ ...prev, name: e.target.value }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="Enter table name"
               required
@@ -586,7 +664,9 @@ const CreateTableModal = ({
                     <input
                       type="text"
                       value={column.name}
-                      onChange={(e) => updateTableColumn(index, 'name', e.target.value)}
+                      onChange={(e) =>
+                        updateTableColumn(index, "name", e.target.value)
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     />
@@ -597,11 +677,15 @@ const CreateTableModal = ({
                     </label>
                     <select
                       value={column.type}
-                      onChange={(e) => updateTableColumn(index, 'type', e.target.value)}
+                      onChange={(e) =>
+                        updateTableColumn(index, "type", e.target.value)
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      {columnTypes.map(type => (
-                        <option key={type} value={type}>{type}</option>
+                      {columnTypes.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -610,10 +694,15 @@ const CreateTableModal = ({
                       type="checkbox"
                       id={`notNull-${index}`}
                       checked={column.notNull}
-                      onChange={(e) => updateTableColumn(index, 'notNull', e.target.checked)}
+                      onChange={(e) =>
+                        updateTableColumn(index, "notNull", e.target.checked)
+                      }
                       className="rounded"
                     />
-                    <label htmlFor={`notNull-${index}`} className="text-sm text-gray-700">
+                    <label
+                      htmlFor={`notNull-${index}`}
+                      className="text-sm text-gray-700"
+                    >
                       NOT NULL
                     </label>
                   </div>
@@ -622,10 +711,15 @@ const CreateTableModal = ({
                       type="checkbox"
                       id={`isPrimary-${index}`}
                       checked={column.isPrimary}
-                      onChange={(e) => updateTableColumn(index, 'isPrimary', e.target.checked)}
+                      onChange={(e) =>
+                        updateTableColumn(index, "isPrimary", e.target.checked)
+                      }
                       className="rounded"
                     />
-                    <label htmlFor={`isPrimary-${index}`} className="text-sm text-gray-700">
+                    <label
+                      htmlFor={`isPrimary-${index}`}
+                      className="text-sm text-gray-700"
+                    >
                       PRIMARY KEY
                     </label>
                   </div>
@@ -636,7 +730,9 @@ const CreateTableModal = ({
                     <input
                       type="text"
                       value={column.defaultValue}
-                      onChange={(e) => updateTableColumn(index, 'defaultValue', e.target.value)}
+                      onChange={(e) =>
+                        updateTableColumn(index, "defaultValue", e.target.value)
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
@@ -690,13 +786,23 @@ const CreateTableModal = ({
 };
 
 // Add Column Modal Component
-const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn, onClose, loading }) => {
+const AddColumnModal = ({
+  newColumn,
+  setNewColumn,
+  columnTypes,
+  handleAddColumn,
+  onClose,
+  loading,
+}) => {
   return (
     <div className="fixed inset-0 bg-black/60 bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-xl p-6 w-full max-w-md">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-lg font-semibold text-gray-800">Add Column</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -709,7 +815,9 @@ const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn,
             <input
               type="text"
               value={newColumn.name}
-              onChange={(e) => setNewColumn(prev => ({ ...prev, name: e.target.value }))}
+              onChange={(e) =>
+                setNewColumn((prev) => ({ ...prev, name: e.target.value }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             />
@@ -721,11 +829,15 @@ const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn,
             </label>
             <select
               value={newColumn.type}
-              onChange={(e) => setNewColumn(prev => ({ ...prev, type: e.target.value }))}
+              onChange={(e) =>
+                setNewColumn((prev) => ({ ...prev, type: e.target.value }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
-              {columnTypes.map(type => (
-                <option key={type} value={type}>{type}</option>
+              {columnTypes.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
               ))}
             </select>
           </div>
@@ -735,7 +847,9 @@ const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn,
               type="checkbox"
               id="notNull"
               checked={newColumn.notNull}
-              onChange={(e) => setNewColumn(prev => ({ ...prev, notNull: e.target.checked }))}
+              onChange={(e) =>
+                setNewColumn((prev) => ({ ...prev, notNull: e.target.checked }))
+              }
               className="rounded"
             />
             <label htmlFor="notNull" className="text-sm text-gray-700">
@@ -750,7 +864,12 @@ const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn,
             <input
               type="text"
               value={newColumn.defaultValue}
-              onChange={(e) => setNewColumn(prev => ({ ...prev, defaultValue: e.target.value }))}
+              onChange={(e) =>
+                setNewColumn((prev) => ({
+                  ...prev,
+                  defaultValue: e.target.value,
+                }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -788,21 +907,26 @@ const AddColumnModal = ({ newColumn, setNewColumn, columnTypes, handleAddColumn,
 };
 
 // Add Foreign Key Modal Component
-const AddForeignKeyModal = ({ 
-  newForeignKey, 
-  setNewForeignKey, 
-  tables, 
-  tableSchema, 
-  handleAddForeignKey, 
-  onClose, 
-  loading 
+const AddForeignKeyModal = ({
+  newForeignKey,
+  setNewForeignKey,
+  tables,
+  tableSchema,
+  handleAddForeignKey,
+  onClose,
+  loading,
 }) => {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-xl p-6 w-full max-w-md">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-gray-800">Add Foreign Key</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <h3 className="text-lg font-semibold text-gray-800">
+            Add Foreign Key
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -814,12 +938,17 @@ const AddForeignKeyModal = ({
             </label>
             <select
               value={newForeignKey.column}
-              onChange={(e) => setNewForeignKey(prev => ({ ...prev, column: e.target.value }))}
+              onChange={(e) =>
+                setNewForeignKey((prev) => ({
+                  ...prev,
+                  column: e.target.value,
+                }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             >
               <option value="">Select column</option>
-              {tableSchema.map(column => (
+              {tableSchema.map((column) => (
                 <option key={column.column_name} value={column.column_name}>
                   {column.column_name}
                 </option>
@@ -833,13 +962,21 @@ const AddForeignKeyModal = ({
             </label>
             <select
               value={newForeignKey.referenceTable}
-              onChange={(e) => setNewForeignKey(prev => ({ ...prev, referenceTable: e.target.value, referenceColumn: '' }))}
+              onChange={(e) =>
+                setNewForeignKey((prev) => ({
+                  ...prev,
+                  referenceTable: e.target.value,
+                  referenceColumn: "",
+                }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               required
             >
               <option value="">Select table</option>
-              {tables.map(table => (
-                <option key={table} value={table}>{table}</option>
+              {tables.map((table) => (
+                <option key={table} value={table}>
+                  {table}
+                </option>
               ))}
             </select>
           </div>
@@ -851,7 +988,12 @@ const AddForeignKeyModal = ({
             <input
               type="text"
               value={newForeignKey.referenceColumn}
-              onChange={(e) => setNewForeignKey(prev => ({ ...prev, referenceColumn: e.target.value }))}
+              onChange={(e) =>
+                setNewForeignKey((prev) => ({
+                  ...prev,
+                  referenceColumn: e.target.value,
+                }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="e.g., id"
               required
@@ -865,7 +1007,12 @@ const AddForeignKeyModal = ({
             <input
               type="text"
               value={newForeignKey.constraintName}
-              onChange={(e) => setNewForeignKey(prev => ({ ...prev, constraintName: e.target.value }))}
+              onChange={(e) =>
+                setNewForeignKey((prev) => ({
+                  ...prev,
+                  constraintName: e.target.value,
+                }))
+              }
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="e.g., fk_table_column"
             />

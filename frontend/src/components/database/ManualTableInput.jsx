@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Plus, X, Database, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { manualTablesAPI } from '../../services/api'; // ADDED: Import manualTablesAPI
 
-const ManualTableInput = ({ onTablesAdded, onClose, existingTables = [] }) => {
+const ManualTableInput = ({ projectId, onTablesAdded, onClose, existingTables = [] }) => {
   const [tableName, setTableName] = useState('');
   const [tableNames, setTableNames] = useState([]);
 
@@ -22,16 +23,26 @@ const ManualTableInput = ({ onTablesAdded, onClose, existingTables = [] }) => {
     setTableNames(tableNames.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = () => {
-    if (tableNames.length > 0) {
-      onTablesAdded(tableNames);
-      toast.success(`Added ${tableNames.length} table(s) to your project`);
-      onClose();
+  const handleSubmit = async () => { // MODIFIED: Made async
+    if (tableNames.length === 0) {
+      toast.error('Please add at least one table name.');
+      return;
+    }
+    
+    try {
+        // ADDED: API call to persist manual tables
+        await manualTablesAPI.addTables(projectId, tableNames);
+        toast.success(`Added ${tableNames.length} table(s) to your project`);
+        onTablesAdded(tableNames); // Call parent refresh function
+        onClose();
+    } catch (error) {
+        toast.error(error.response?.data?.error || 'Failed to add manual tables');
     }
   };
 
   const handleKeyPress = (e) => {
     if (e.key === 'Enter') {
+      e.preventDefault(); // Prevent form submission
       addTable();
     }
   };
@@ -74,6 +85,7 @@ const ManualTableInput = ({ onTablesAdded, onClose, existingTables = [] }) => {
                 placeholder="Enter table name (e.g., users, posts, products)"
               />
               <button
+                type="button" // Important for avoiding accidental form submission
                 onClick={addTable}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
               >
